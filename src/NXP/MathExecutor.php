@@ -65,6 +65,11 @@ class MathExecutor
     protected array $cache = [];
 
     /**
+     * Largest result of a BCMath product or power, in digits (integer digits plus decimal places; 0 = no limit)
+     */
+    protected int $bcMathMaxDigits = 10000;
+
+    /**
      * Base math operators
      */
     public function __construct()
@@ -348,9 +353,18 @@ class MathExecutor
         return $this;
     }
 
-    public function useBCMath(int $scale = 2) : self
+    /**
+     * Use BCMath for the basic operators
+     *
+     * @param int $scale number of decimal places
+     * @param int $maxDigits largest result the * and ^ operators compute, in digits (integer digits plus decimal
+     *        places). A larger product or power throws a MathExecutorException instead of running until the time or
+     *        memory limit. 0 turns the limit off.
+     */
+    public function useBCMath(int $scale = 2, int $maxDigits = 10000) : self
     {
         \bcscale($scale);
+        $this->bcMathMaxDigits = $maxDigits;
         $this->addOperator(new Operator('+', false, 170, function($a, $b) {
             $a = $this->normalizeOperand($a, '+');
             $b = $this->normalizeOperand($b, '+');
@@ -371,6 +385,7 @@ class MathExecutor
         $this->addOperator(new Operator('*', false, 180, function($a, $b) {
             $a = $this->normalizeOperand($a, '*');
             $b = $this->normalizeOperand($b, '*');
+            $this->checkBCMathSize('*', "{$a}", "{$b}");
 
             return \bcmul("{$a}", "{$b}");
         }));
@@ -388,6 +403,7 @@ class MathExecutor
         $this->addOperator(new Operator('^', true, 220, function($a, $b) {
             $a = $this->normalizeOperand($a, '^');
             $b = $this->normalizeOperand($b, '^');
+            $this->checkBCMathSize('^', "{$a}", "{$b}");
 
             return \bcpow("{$a}", "{$b}");
         }));
@@ -672,6 +688,64 @@ class MathExecutor
     }
 
     /**
+     * Refuses a BCMath product or power whose result would be larger than the limit set with useBCMath().
+     *
+     * bcmul() and bcpow() take time that grows with the square of the number of digits, and they are the only
+     * operators that make numbers much larger than their operands. Capping their results keeps every number in an
+     * expression near the limit, so each operation stays fast. Capping only ^ is not enough: many powers just under
+     * the limit, multiplied together, grow without bound as well. Values that are not plain decimal numbers are left
+     * to BCMath, which reports them as before.
+     *
+     * @throws MathExecutorException if the estimated size of the result is larger than the limit
+     */
+    protected function checkBCMathSize(string $operator, string $a, string $b) : void
+    {
+        if ($this->bcMathMaxDigits <= 0) {
+            return;
+        }
+
+        $first = $this->splitBCMathNumber($a);
+
+        if (null === $first) {
+            return;
+        }
+
+        if ('*' === $operator) {
+            $second = $this->splitBCMathNumber($b);
+
+            if (null === $second) {
+                return;
+            }
+
+            // A product has at most as many digits as its two operands together
+            $estimate = (float)$this->countBCMathDigits($first) + $this->countBCMathDigits($second);
+        } else {
+            if (! \preg_match('/^[+-]?(\d+)(?:\.0*)?$/', $b, $exponentParts)) {
+                return;
+            }
+
+            // A whole 0 or 1 stays 0 or 1 for any exponent
+            if ('' === $first[1] && ('' === $first[0] || '1' === $first[0])) {
+                return;
+            }
+
+            $exponentDigits = \ltrim($exponentParts[1], '0');
+
+            // An exponent of 0 or 1 does not grow the base
+            if ('' === $exponentDigits || '1' === $exponentDigits) {
+                return;
+            }
+
+            // A power has about |exponent| times as many digits as its base; a negative exponent costs the same
+            $estimate = (float)$exponentDigits * $this->countBCMathDigits($first);
+        }
+
+        if ($estimate > $this->bcMathMaxDigits) {
+            throw new MathExecutorException(\sprintf('Result too large for BCMath (about %.0f digits, limit %d)', $estimate, $this->bcMathMaxDigits));
+        }
+    }
+
+    /**
      * Applies the non-numeric handler to the operands of an ordering operator.
      *
      * Comparing two values that are both non-numeric is a string comparison, which is meaningful and consistent
@@ -700,5 +774,27 @@ class MathExecutor
 
             throw new MathExecutorException("Variable ({$variable}) type ({$type}) is not scalar or array!");
         }
+    }
+
+    /**
+     * Splits a plain decimal number into its integer digits (without leading zeros) and its decimal places
+     *
+     * @return array{string, string}|null null if the value is not a plain decimal number
+     */
+    private function splitBCMathNumber(string $value) : ?array
+    {
+        if (! \preg_match('/^[+-]?(\d*)(?:\.(\d*))?$/', $value, $parts)) {
+            return null;
+        }
+
+        return [\ltrim($parts[1], '0'), $parts[2] ?? ''];
+    }
+
+    /**
+     * @param array{string, string} $number integer digits and decimal places from splitBCMathNumber()
+     */
+    private function countBCMathDigits(array $number) : int
+    {
+        return \max(1, \strlen($number[0]) + \strlen($number[1]));
     }
 }

@@ -1460,4 +1460,104 @@ class MathTest extends TestCase
         $this->expectException(DivisionByZeroException::class);
         $calculator->execute('2 / rating');
     }
+
+    public function testBCMathPowerTooLarge() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        // About 95 million digits: over the default limit of 10,000
+        $this->expectException(MathExecutorException::class);
+        $calculator->execute('9 ^ 99999999');
+    }
+
+    public function testBCMathNestedPowerTooLarge() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        // Each exponent is small, the result of the outer power is not
+        $this->expectException(MathExecutorException::class);
+        $calculator->execute('(9 ^ 10000) ^ 20');
+    }
+
+    public function testBCMathNegativePowerTooLarge() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        $this->expectException(MathExecutorException::class);
+        $calculator->execute('3 ^ (-200000)');
+    }
+
+    public function testBCMathProductTooLarge() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        // Each power is under the limit, their product is not
+        $this->expectException(MathExecutorException::class);
+        $calculator->execute('(9 ^ 6000) * (9 ^ 6000)');
+    }
+
+    public function testBCMathManyPowersMultipliedTooLarge() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        // Forty powers just under the limit would otherwise build a number of about 380,000 digits
+        $this->expectException(MathExecutorException::class);
+        $calculator->execute(\implode(' * ', \array_fill(0, 40, '9 ^ 9999')));
+    }
+
+    public function testBCMathPowerWithinLimit() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        $this->assertEquals(1024, $calculator->execute('2 ^ 10'));
+        $this->assertEquals(0.25, $calculator->execute('2 ^ (-2)'));
+        $this->assertEquals(57.66, $calculator->execute('1.5 ^ 10'));
+        $this->assertEquals(-8, $calculator->execute('(-2) ^ 3'));
+        $this->assertEquals(1, $calculator->execute('2 ^ 0'));
+        // Whole 0 and 1 stay small for any exponent
+        $this->assertEquals(1, $calculator->execute('1 ^ 99999999'));
+        $this->assertEquals(0, $calculator->execute('0 ^ 99999999'));
+        $this->assertEquals(-1, $calculator->execute('-1 ^ 99999999'));
+        // 9,543 digits, under the limit
+        $this->assertSame(9543, \strlen(\explode('.', (string)$calculator->execute('9 ^ 10000'))[0]));
+    }
+
+    public function testBCMathProductWithinLimit() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        $this->assertEquals(6, $calculator->execute('2 * 3'));
+        $this->assertEquals(-7.5, $calculator->execute('2.5 * -3'));
+        $this->assertEquals('123456789012345678900.00', $calculator->execute('12345678901234567890 * 10'));
+        // 7,634 digits, under the limit
+        $this->assertSame(7634, \strlen(\explode('.', (string)$calculator->execute('(9 ^ 4000) * (9 ^ 4000)'))[0]));
+    }
+
+    public function testBCMathPowerCustomLimit() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath(2, 300000);
+        $this->assertSame(190849, \strlen(\explode('.', (string)$calculator->execute('9 ^ 200000'))[0]));
+
+        $calculator = new MathExecutor();
+        $calculator->useBCMath(2, 10);
+        $this->assertEquals(1024, $calculator->execute('2 ^ 10'));
+        $this->expectException(MathExecutorException::class);
+        $calculator->execute('2 ^ 11');
+    }
+
+    public function testBCMathPowerLimitDisabled() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath(2, 0);
+        $this->assertSame(190849, \strlen(\explode('.', (string)$calculator->execute('9 ^ 200000'))[0]));
+        $this->assertSame(15268, \strlen(\explode('.', (string)$calculator->execute('(9 ^ 8000) * (9 ^ 8000)'))[0]));
+    }
 }

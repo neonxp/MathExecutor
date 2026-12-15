@@ -209,6 +209,8 @@ $executor->setVarNotFoundHandler(
 By default, `MathExecutor` uses PHP floating point math, but if you need a fixed precision, call **useBCMath()**. Precision defaults to 2 decimal points, or pass the required number.
 `WARNING`: Functions may return a PHP floating point number.  By doing the basic math functions on the results, you will get back a fixed number of decimal points. Use a plus sign in front of any stand alone function to return the proper number of decimal places.
 
+BCMath has no upper bound on the size of a number, so a short expression like `9^99999999` would keep PHP busy until it hits its time or memory limit. The `*` and `^` operators therefore refuse results larger than 10,000 digits (integer digits plus decimal places; for `^` the exponent times the digits of the base) with a `\NXP\Exception\MathExecutorException`. Every other operator keeps numbers about as large as their operands. Pass a different limit as the second parameter, or 0 to turn the limit off: `useBCMath(2, 100000)`. The time per operation grows with the square of the limit.
+
 ## Division By Zero Support:
 Division and modulo by zero throw a `\NXP\Exception\DivisionByZeroException` by default
 ```php

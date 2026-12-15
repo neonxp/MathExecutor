@@ -185,7 +185,7 @@ class Tokenizer
 
                     break;
 
-                case $this->isRP($ch) || ']' === $ch :
+                case $this->isRP($ch) || ']' === $ch:
                     $this->emptyNumberBufferAsLiteral();
                     $this->emptyStrBufferAsVariable();
                     $this->allowNegative = false;
