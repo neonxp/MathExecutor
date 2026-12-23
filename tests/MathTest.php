@@ -628,6 +628,19 @@ class MathTest extends TestCase
         $this->assertEquals(100, $calculator->execute('10 ^ 2'));
     }
 
+    public function testExponentiationWithUnaryOperators() : void
+    {
+        $calculator = new MathExecutor();
+        $this->assertEquals(0.5, $calculator->execute('2 ^ -1'));
+        $this->assertEquals(0.5, $calculator->execute('2^-1'));
+        $this->assertEquals(8, $calculator->execute('2 ^ +3'));
+        $this->assertEquals(0.75, $calculator->execute('3 * 2 ^ -2'));
+        $this->assertEquals(3.5, $calculator->execute('2 ^ -1 + 3'));
+        $this->assertEquals(-0.25, $calculator->execute('-2 ^ -2'));
+        $this->assertEquals(0.0625, $calculator->execute('2 ^ -2 ^ 2'));
+        $this->assertEquals(8, $calculator->execute('max(2 ^ 3, 2 ^ -1)'));
+    }
+
     public function testStringEscape() : void
     {
         $calculator = new MathExecutor();
