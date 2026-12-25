@@ -50,7 +50,7 @@ class MathExecutor
     protected $onNonNumeric = null;
 
     /**
-     * @var Operator[]
+     * @var array<string, Operator>
      */
     protected array $operators = [];
 
@@ -427,9 +427,8 @@ class MathExecutor
      */
     protected function addDefaults() : self
     {
-        foreach ($this->defaultOperators() as $name => $operator) {
-            [$callable, $priority, $isRightAssoc] = $operator;
-            $this->addOperator(new Operator($name, $isRightAssoc, $priority, $callable));
+        foreach ($this->defaultOperators() as $operator) {
+            $this->addOperator($operator);
         }
 
         foreach ($this->defaultFunctions() as $name => $callable) {
@@ -445,19 +444,19 @@ class MathExecutor
     /**
      * Get the default operators
      *
-     * @return array<string, array{callable, int, bool}>
+     * @return array<Operator>
      */
     protected function defaultOperators() : array
     {
         return [
-          '+' => [fn($a, $b) => $this->normalizeOperand($a, '+') + $this->normalizeOperand($b, '+'), 170, false],
-          '-' => [fn($a, $b) => $this->normalizeOperand($a, '-') - $this->normalizeOperand($b, '-'), 170, false],
+          new Operator('+', false, 170, fn($a, $b) => $this->normalizeOperand($a, '+') + $this->normalizeOperand($b, '+')),
+          new Operator('-', false, 170, fn($a, $b) => $this->normalizeOperand($a, '-') - $this->normalizeOperand($b, '-')),
           // unary positive token
-          'uPos' => [fn($a) => $this->normalizeOperand($a, 'uPos'), 200, false],
+          new Operator('uPos', false, 200, fn($a) => $this->normalizeOperand($a, 'uPos'), true),
           // unary minus token
-          'uNeg' => [fn($a) => 0 - $this->normalizeOperand($a, 'uNeg'), 200, false],
-          '*' => [fn($a, $b) => $this->normalizeOperand($a, '*') * $this->normalizeOperand($b, '*'), 180, false],
-          '/' => [
+          new Operator('uNeg', false, 200, fn($a) => 0 - $this->normalizeOperand($a, 'uNeg'), true),
+          new Operator('*', false, 180, fn($a, $b) => $this->normalizeOperand($a, '*') * $this->normalizeOperand($b, '*')),
+          new Operator('/', false, 180,
             function($a, $b) {
                 /** @todo PHP8: Use throw as expression -> static fn($a, $b) => 0 == $b ? throw new DivisionByZeroException() : $a / $b */
                 $a = $this->normalizeOperand($a, '/');
@@ -468,12 +467,9 @@ class MathExecutor
                 }
 
                 return $a / $b;
-            },
-            180,
-            false
-          ],
-          '^' => [fn($a, $b) => $this->normalizeOperand($a, '^') ** $this->normalizeOperand($b, '^'), 220, true],
-          '%' => [
+            }),
+          new Operator('^', true, 220, fn($a, $b) => $this->normalizeOperand($a, '^') ** $this->normalizeOperand($b, '^')),
+          new Operator('%', false, 180,
             function($a, $b) {
                 $a = $this->normalizeOperand($a, '%');
                 $b = $this->normalizeOperand($b, '%');
@@ -483,51 +479,35 @@ class MathExecutor
                 }
 
                 return $a % $b;
-            },
-            180,
-            false
-          ],
-          '&&' => [static fn($a, $b) => $a && $b, 100, false],
-          '||' => [static fn($a, $b) => $a || $b, 90, false],
-          '==' => [static fn($a, $b) => \is_string($a) || \is_string($b) ? 0 == \strcmp((string)$a, (string)$b) : $a == $b, 140, false],
-          '!=' => [static fn($a, $b) => \is_string($a) || \is_string($b) ? 0 != \strcmp((string)$a, (string)$b) : $a != $b, 140, false],
-          '>=' => [
-            function($a, $b) {
+            }),
+          new Operator('&&', false, 100, static fn($a, $b) => $a && $b),
+          new Operator('||', false, 90, static fn($a, $b) => $a || $b),
+          new Operator('==', false, 140, static fn($a, $b) => \is_string($a) || \is_string($b) ? 0 == \strcmp((string)$a, (string)$b) : $a == $b),
+          new Operator('!=', false, 140, static fn($a, $b) => \is_string($a) || \is_string($b) ? 0 != \strcmp((string)$a, (string)$b) : $a != $b),
+          new Operator('>=', false, 150, function($a, $b) {
                 [$a, $b] = $this->normalizeComparisonOperands($a, $b, '>=');
 
                 return $a >= $b;
-            },
-            150,
-            false
-          ],
-          '>' => [
+            }),
+          new Operator('>', false, 150,
             function($a, $b) {
                 [$a, $b] = $this->normalizeComparisonOperands($a, $b, '>');
 
                 return $a > $b;
-            },
-            150,
-            false
-          ],
-          '<=' => [
+            }),
+          new Operator('<=', false, 150,
             function($a, $b) {
                 [$a, $b] = $this->normalizeComparisonOperands($a, $b, '<=');
 
                 return $a <= $b;
-            },
-            150,
-            false
-          ],
-          '<' => [
+            }),
+          new Operator('<', false, 150,
             function($a, $b) {
                 [$a, $b] = $this->normalizeComparisonOperands($a, $b, '<');
 
                 return $a < $b;
-            },
-            150,
-            false
-          ],
-          '!' => [static fn($a) => ! $a, 190, false],
+            }),
+          new Operator('!', false, 190, static fn($a) => ! $a),
         ];
     }
 

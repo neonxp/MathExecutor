@@ -17,7 +17,7 @@ class Operator
     /**
      * Operator constructor.
      */
-    public function __construct(public string $operator, public bool $isRightAssoc, public int $priority, callable $function)
+    public function __construct(public string $operator, public bool $isRightAssoc, public int $priority, callable $function, public bool $isUnary = false)
     {
         $this->function = $function;
         $reflection = new ReflectionFunction($function);

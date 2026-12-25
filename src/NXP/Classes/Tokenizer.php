@@ -299,10 +299,9 @@ class Tokenizer
                         throw new UnknownOperatorException($token->value);
                     }
                     $op1 = $this->operators[$token->value];
-                    // A unary plus or minus stands before its operand, so the operators before it still wait for that operand
-                    $isUnary = \in_array($token->value, ['uNeg', 'uPos'], true);
 
-                    while (! $isUnary && $stack->count() > 0 && Token::Operator === $stack->top()->type) {
+                    // ! $op1->isUnary A unary plus or minus stands before its operand, so the operators before it still wait for that operand
+                    while (! $op1->isUnary && $stack->count() > 0 && Token::Operator === $stack->top()->type) {
                         if (! \array_key_exists($stack->top()->value, $this->operators)) {
                             throw new UnknownOperatorException($stack->top()->value);
                         }
