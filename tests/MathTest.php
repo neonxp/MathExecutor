@@ -641,6 +641,18 @@ class MathTest extends TestCase
         $this->assertEquals(8, $calculator->execute('max(2 ^ 3, 2 ^ -1)'));
     }
 
+    public function testExponentiationIsRightAssociative() : void
+    {
+        $calculator = new MathExecutor();
+        $this->assertEquals(512, $calculator->execute('2 ^ 3 ^ 2'));
+        $this->assertEquals(64, $calculator->execute('(2 ^ 3) ^ 2'));
+        $this->assertEquals(-512, $calculator->execute('-2 ^ 3 ^ 2'));
+        $this->assertEquals(1536, $calculator->execute('3 * 2 ^ 3 ^ 2'));
+        // Operators of equal priority that are not right associative still run from left to right
+        $this->assertEquals(-4, $calculator->execute('1 - 2 - 3'));
+        $this->assertEquals(2, $calculator->execute('12 / 3 / 2'));
+    }
+
     public function testStringEscape() : void
     {
         $calculator = new MathExecutor();
