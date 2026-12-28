@@ -369,25 +369,25 @@ class MathExecutor
             $a = $this->normalizeOperand($a, '+');
             $b = $this->normalizeOperand($b, '+');
 
-            return \bcadd("{$a}", "{$b}");
+            return \bcadd($this->toBCMathNumber($a), $this->toBCMathNumber($b));
         }));
         $this->addOperator(new Operator('-', false, 170, function($a, $b) {
             $a = $this->normalizeOperand($a, '-');
             $b = $this->normalizeOperand($b, '-');
 
-            return \bcsub("{$a}", "{$b}");
+            return \bcsub($this->toBCMathNumber($a), $this->toBCMathNumber($b));
         }));
         $this->addOperator(new Operator('uNeg', false, 200, function($a) {
             $a = $this->normalizeOperand($a, 'uNeg');
 
-            return \bcsub('0.0', "{$a}");
+            return \bcsub('0.0', $this->toBCMathNumber($a));
         }));
         $this->addOperator(new Operator('*', false, 180, function($a, $b) {
             $a = $this->normalizeOperand($a, '*');
             $b = $this->normalizeOperand($b, '*');
-            $this->checkBCMathSize('*', "{$a}", "{$b}");
+            $this->checkBCMathSize('*', $this->toBCMathNumber($a), $this->toBCMathNumber($b));
 
-            return \bcmul("{$a}", "{$b}");
+            return \bcmul($this->toBCMathNumber($a), $this->toBCMathNumber($b));
         }));
         $this->addOperator(new Operator('/', false, 180, function($a, $b) {
             /** @todo PHP8: Use throw as expression -> static fn($a, $b) => 0 == $b ? throw new DivisionByZeroException() : $a / $b */
@@ -398,14 +398,14 @@ class MathExecutor
                 throw new DivisionByZeroException();
             }
 
-            return \bcdiv("{$a}", "{$b}");
+            return \bcdiv($this->toBCMathNumber($a), $this->toBCMathNumber($b));
         }));
         $this->addOperator(new Operator('^', true, 220, function($a, $b) {
             $a = $this->normalizeOperand($a, '^');
             $b = $this->normalizeOperand($b, '^');
-            $this->checkBCMathSize('^', "{$a}", "{$b}");
+            $this->checkBCMathSize('^', $this->toBCMathNumber($a), $this->toBCMathNumber($b));
 
-            return \bcpow("{$a}", "{$b}");
+            return \bcpow($this->toBCMathNumber($a), $this->toBCMathNumber($b));
         }));
         $this->addOperator(new Operator('%', false, 180, function($a, $b) {
             $a = $this->normalizeOperand($a, '%');
@@ -415,7 +415,7 @@ class MathExecutor
                 throw new DivisionByZeroException();
             }
 
-            return \bcmod("{$a}", "{$b}");
+            return \bcmod($this->toBCMathNumber($a), $this->toBCMathNumber($b));
         }));
 
         return $this;
@@ -754,6 +754,34 @@ class MathExecutor
 
             throw new MathExecutorException("Variable ({$variable}) type ({$type}) is not scalar or array!");
         }
+    }
+
+    /**
+     * Writes an operand the way BCMath reads numbers, without an exponent: PHP turns the float 0.00001 into the string
+     * 1.0E-5. Exponents outside the range of a float are left to BCMath, which reports them.
+     */
+    private function toBCMathNumber(mixed $value) : string
+    {
+        $number = "{$value}";
+
+        if (! \preg_match('/^([+-]?)(\d*)\.?(\d*)e([+-]?\d+)$/i', $number, $parts) || \abs((int)$parts[4]) > 324) {
+            return $number;
+        }
+
+        [, $sign, $integer, $decimals] = $parts;
+        $exponent = (int)$parts[4];
+
+        if ($exponent < 0) {
+            $integer = \str_pad($integer, 1 - $exponent, '0', STR_PAD_LEFT);
+            $decimals = \substr($integer, $exponent) . $decimals;
+            $integer = \substr($integer, 0, $exponent);
+        } else {
+            $decimals = \str_pad($decimals, $exponent + 1, '0');
+            $integer .= \substr($decimals, 0, $exponent);
+            $decimals = \substr($decimals, $exponent);
+        }
+
+        return "{$sign}{$integer}.{$decimals}";
     }
 
     /**
