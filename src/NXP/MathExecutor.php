@@ -381,7 +381,7 @@ class MathExecutor
             $a = $this->normalizeOperand($a, 'uNeg');
 
             return \bcsub('0.0', "{$a}");
-        }));
+        }, true));
         $this->addOperator(new Operator('*', false, 180, function($a, $b) {
             $a = $this->normalizeOperand($a, '*');
             $b = $this->normalizeOperand($b, '*');

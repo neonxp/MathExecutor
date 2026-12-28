@@ -1553,6 +1553,16 @@ class MathTest extends TestCase
         $this->assertSame(9543, \strlen(\explode('.', (string)$calculator->execute('9 ^ 10000'))[0]));
     }
 
+    public function testBCMathExponentiationOrder() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath();
+
+        $this->assertEquals(0.5, $calculator->execute('2 ^ -1'));
+        $this->assertEquals(0.75, $calculator->execute('3 * 2 ^ -2'));
+        $this->assertEquals(512, $calculator->execute('2 ^ 3 ^ 2'));
+    }
+
     public function testBCMathProductWithinLimit() : void
     {
         $calculator = new MathExecutor();
