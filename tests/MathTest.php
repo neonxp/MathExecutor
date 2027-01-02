@@ -1486,6 +1486,22 @@ class MathTest extends TestCase
         $calculator->execute('2 / rating');
     }
 
+    public function testBCMathExponentNotation() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->useBCMath(6);
+        $calculator->setVars(['small' => 0.00001, 'large' => 1.5e20, 'negative' => -0.000025]);
+
+        $this->assertSame('1.000010', $calculator->execute('small + 1'));
+        $this->assertSame('1.000000', $calculator->execute('small * 100000'));
+        $this->assertSame('200000.000000', $calculator->execute('2 / small'));
+        $this->assertSame('150000000000000000001.000000', $calculator->execute('large + 1'));
+        $this->assertSame('0.000025', $calculator->execute('-negative'));
+        $this->assertSame('1501.000000', $calculator->execute('1.5e3 + 1'));
+        $this->assertSame('1.012500', $calculator->execute('1.25e-2 + 1'));
+        $this->assertSame('1.000000', $calculator->execute('1 - sin(3.14159265359)'));
+    }
+
     public function testBCMathPowerTooLarge() : void
     {
         $calculator = new MathExecutor();
