@@ -574,17 +574,10 @@ class MathExecutor
           'hexdec' => static fn($arg) => \hexdec($arg),
           'hypot' => static fn($arg1, $arg2) => \hypot($arg1, $arg2),
           'if' => function($expr, $trueval, $falseval) {
-              if (true === $expr || false === $expr) {
-                  $exres = $expr;
-              } else {
-                  $exres = $this->execute($expr);
-              }
+              // Arguments are already evaluated, only strings can hold another expression
+              $evaluate = fn($value) => \is_string($value) ? $this->execute($value) : $value;
 
-              if ($exres) {
-                  return $this->execute($trueval);
-              }
-
-              return $this->execute($falseval);
+              return $evaluate($evaluate($expr) ? $trueval : $falseval);
           },
           'intdiv' => static fn($arg1, $arg2) => \intdiv($arg1, $arg2),
           'ln' => static fn($arg1, $arg2 = M_E) => \log($arg1, $arg2),
