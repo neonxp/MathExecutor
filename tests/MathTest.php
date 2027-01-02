@@ -854,6 +854,19 @@ class MathTest extends TestCase
         );
     }
 
+    public function testFunctionIfKeepsValues() : void
+    {
+        $calculator = new MathExecutor();
+        $calculator->setVar('empty', null);
+        $this->assertSame(1 / 3, $calculator->execute('if(1 > 0, 1 / 3, 0)'));
+        $this->assertSame(1234567890123.4567, $calculator->execute('if(1 > 0, 1234567890123.4567 * 1, 0)'));
+        $this->assertFalse($calculator->execute('if(1 > 0, 2 > 3, 1 > 0)'));
+        $this->assertTrue($calculator->execute('if(1 < 0, 2 > 3, 1 > 0)'));
+        $this->assertSame(3, $calculator->execute('max(if(1 > 0, array(1 + 0, 3 + 0), 0))'));
+        $this->assertEquals(2, $calculator->execute('if(empty, 1, 2)'));
+        $this->assertSame(3, $calculator->execute('if(1 > 0, "1 + 2", 0)'));
+    }
+
     public function testVariables() : void
     {
         $calculator = new MathExecutor();
