@@ -307,7 +307,7 @@ class Tokenizer
                         }
                         $op2 = $this->operators[$stack->top()->value];
 
-                        if ($op2->priority >= $op1->priority) {
+                        if ($op2->priority > $op1->priority || ($op2->priority === $op1->priority && ! $op1->isRightAssoc)) {
                             $tokens[] = $stack->pop();
 
                             continue;
